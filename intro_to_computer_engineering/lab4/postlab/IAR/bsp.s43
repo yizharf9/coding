@@ -1,0 +1,45 @@
+#include  "bsp.h"
+
+            MODULE BSP
+            PUBLIC GPIOconfig
+            EXTERN main,PBs_handler
+            
+            RSEG   CODE                    
+;-----------------------------------------------------------------------------  
+;           GPIO congiguration
+;-----------------------------------------------------------------------------
+GPIOconfig 
+             mov.w   #WDTPW+WDTHOLD,&WDTCTL   ; hold watchdog timer
+             ; PushButtons Setup
+             bic.b #0x0C,PBs_Sel         ;!!!in input mode!!!
+             bic.b #0x0F,PBs_Dir         ;!!!all interupt buttons must be!!! 
+             ;bis.b #0x80,PBs_Sel         ;!!!in input mode!!!
+             ;bis.b #0x80,PBs_Dir         ;!!!all interupt buttons must be!!! 
+             
+             bis.b #0x03,PBs_Edge_Sel;bis.b #0x30,PBs_Edge_Sel    ;falling-edge for p-up buttons
+             bic.b #0x0C,PBs_Edge_Sel;bic.b #0xc0,PBs_Edge_Sel    ;RISING-EDGE for p-down buttons
+             
+             bis.b #0x0F,PBs_Int_Enable  ;enable interupts for all buttons
+             bic.b #0x0F,PBs_Flags
+             ; waves Setup
+             bic.b #0x80,PBs_Sel
+             bis.b #0x80,PBs_Dir
+             
+             ; LEDs Setup
+             bic.b #0xFF,LED_Sel         ;
+             bis.b #0xFF,LED_Dir         ;all LEDs in output mode
+
+             clr.b LEDs            ;Clear LEDS
+             
+             ret
+
+;---------------------------------------------------------------------------------------                  
+             COMMON  INTVEC   ; Interrupt Vectors-Begins a common segment name of INTVEC 
+;--------------------------------------------------------------------------------------
+             ORG     PORT2_VECTOR       ;PORT2 Interrupt Vector
+             DW      PBs_handler        ; interrupt handler = ISR
+             ORG     RESET_VECTOR       ; MSP430 RESET Vector
+             DW      main  
+            
+             ENDMOD
+             END

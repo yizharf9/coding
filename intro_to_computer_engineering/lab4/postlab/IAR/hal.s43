@@ -1,0 +1,111 @@
+#include  "bsp.h"
+
+              MODULE HAL
+              PUBLIC SysConfig,ClrLEDs,PBs_handler,delay,Big_Delay,Print2LEDs
+              EXTERN GPIOconfig
+              EXTERN state
+            
+              RSEG   CODE
+;--------------------------------------------------------------------
+;             System Configuration  
+;--------------------------------------------------------------------
+SysConfig     call #GPIOconfig
+              ret
+
+;--------------------------------------------------------------------
+;Clear LEDs - void function (without arguments and return value)
+;--------------------------------------------------------------------
+Print2LEDs    pop   R4        ; save return address
+              pop   R5        ; get value to print
+               
+              mov.b R5,LEDs ;function body
+              
+              push.w  R4
+              ret   
+              
+ClrLEDs       clr.b LEDs
+              ret                 
+
+;----------------------------------------------------------------------- 
+;            PORT2 Interrupt Service Routine
+;-----------------------------------------------------------------------
+
+PBs_handler  push.w #debounceVal
+             call   #delay             
+
+             
+check_PBs    
+
+             bit.b #PB0,PBs_Flags   ;check if PB0 was pushed
+             jnz PB0_Sel
+             
+             bit.b #PB1,PBs_Flags   ;check if PB1 was pushed
+             jnz PB1_Sel
+             
+             bit.b #PB2,PBs_Flags   ;check if PB1 was pushed
+             jnz PB2_Sel
+             
+             bit.b #PB3,PBs_Flags   ;check if PB1 was pushed
+             jnz PB3_Sel
+             
+
+PB0_Sel      mov   #1,state ;reset PB0 and set state for next interupt
+             mov   #PB0,R4
+             jmp  exitLPM0
+             
+PB1_Sel      mov   #2,state ;reset PB1 and set state for next interupt
+             mov   #PB1,R4
+             jmp  exitLPM0
+             
+PB2_Sel      mov   #3,state ;reset PB2 and set state for next interupt
+             mov   #PB2,R4
+             jmp  exitLPM0
+             
+PB3_Sel      mov   #4,state ;reset PB2 and set state for next interupt
+             mov   #PB3,R4
+
+             
+
+exitLPM0     bic    #CPUOFF,0(SP)  ; Exit LMP0
+             bic.b  R4,PBs_Flags
+             
+             
+             reti
+             
+             
+             
+;----------------------------------------------------------------------------------------------
+;            Polling based Delay function
+;----------------------------------------------------------------------------------------------                     
+delay        pop   R4        ; save return address
+             pop   R5        ; get delay value
+             
+L            dec.w   R5      
+             jnz     L       
+             
+             push.w  R4
+             ret
+;----------------------------------------------------------------------------------------------                     
+Big_Delay    pop   R4 ;return address
+             pop   R5 ;small counter
+             pop   R6 ;BIG counter
+             
+L_big        mov  R5,R7
+             
+L_small      dec  R7
+             jnz  L_small
+             
+             dec  R6
+             jnz  L_big
+             
+             push R4
+             ret
+             
+
+
+;----------------------------------------------------------------------------------------------
+             ENDMOD
+             END
+
+
+ 

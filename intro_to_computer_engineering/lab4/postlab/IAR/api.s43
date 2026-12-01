@@ -1,0 +1,75 @@
+#include  "bsp.h"
+
+             MODULE API
+             PUBLIC IncLED,DecLED,ShftLED, waveGen, PrintStr
+             EXTERN Big_Delay, delay,Print2LEDs
+             RSEG   CODE
+             
+PrintStr pop R12 ; RETURN ADREESS
+         pop R11 ; name
+         POP R10 ; DELAY
+         mov R11,R9
+         
+L_print  push.b @R9
+         call #Print2LEDs
+         
+         push R10
+         RRA R10
+         push R10
+         RLA R10
+         call #Big_Delay
+         
+         
+         INC R9
+         MOV.B @R9, R8
+         cmp #0x0000,R8
+         jnz L_print
+         
+         
+         push R12
+         ret
+;-------------------------------------------------------------
+;             LEDs Increment counting 
+;-------------------------------------------------------------
+IncLED       inc.b   LEDs
+             ret
+;-------------------------------------------------------------
+;             LEDs Decrement counting
+;-------------------------------------------------------------
+DecLED       dec.b   LEDs
+        
+             ret
+;-------------------------------------------------------------
+;             LEDs Shift Left
+;-------------------------------------------------------------             
+ShftLED      rla.b   LEDs
+             jnz def
+             mov.b   #0x01,LEDs
+def          ret
+             
+             
+waveGen   
+             pop   R8 ;return address
+             pop   R9 ;freq
+             ;pop   R6 ;
+
+
+             bis.b   #0x80,&P2OUT
+             push    R9
+             call    #delay
+             ;LESADER ET HA DUTY KZAT
+             bis.b   #0x80,&P2OUT
+             bis.b   #0x80,&P2OUT
+      
+             ;----------------
+             bic.b   #0xff,&P2OUT          
+             push    R9
+             call    #delay
+             push    R8
+             
+             ret
+             
+
+;-------------------------------------------------------------
+             ENDMOD    
+             END
