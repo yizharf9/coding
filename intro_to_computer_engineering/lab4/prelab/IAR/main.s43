@@ -1,0 +1,110 @@
+#include  "bsp.h"
+
+             NAME   MAIN
+             PUBLIC state,main
+             EXTERN SysConfig,PBs_handler
+             EXTERN ClrLEDs,IncLED,DecLED,ShftLED
+             EXTERN delay,Big_Delay,waveGen
+              
+             
+;----------------------------------------------------------------------------------
+             ORG      DataSegStart         ; Begins a DATA segment
+state        DW   0                        ; state variable
+
+;-------------------------------------------------------------------------------------          
+             ;RSEG    CSTACK    ; shows to compiler where is the RAM populating limit
+                                ; can be ignored
+;-------------------------------------------------------------------------------------
+             ORG     CodeSegStart       ; Program Reset = Begins a CODE segment
+             
+main         mov.w   #StackTosStart,SP  ; Initialize stack pointer to the RAM end 
+             call    #SysConfig
+             clr     state              ; set to idle state at the beginning
+             
+             
+             mov     #0x00,R14          ;set init val for state 1
+             mov     #0x01,R13          ;set init val for state 2
+             
+
+             
+            ;R15 - 10sec counter
+            ;R14 - current leds state 1
+            ;R13 - current leds state 2
+            ;R12 - 
+            
+            ;R8...R11 -  free
+            
+            ;R4...R7- used only in the delay
+
+;---------------------- FSM_loop -------------------------------------
+
+state0       cmp #0x00,state
+             jnz state1
+             bis.w #CPUOFF+GIE,SR
+             
+             
+;----------------------------------------------------------------------------------------------             
+     
+state1       cmp #0x01,state
+             jnz state2
+             mov #0x000A  ,R15
+             mov.b R14,LEDs
+             dint
+s1_10sec     
+             call #DecLED
+             mov.b LEDs,R14
+
+             push #Time_Const ;big 
+             push #Time_Const ;small 
+             call #Big_Delay
+             
+             dec R15
+             jnz s1_10sec
+             mov #0, state
+             
+             
+             eint
+             jmp state0
+;----------------------------------------------------------------------------------------------                                      
+state2       cmp #0x02,state
+             jnz state3
+             mov #0x0005 ,R15
+             
+             mov.b R13,LEDs
+             dint
+s1_5sec     
+             call #ShftLED
+             mov.b LEDs,R13
+
+             push #Time_Const
+             push #Time_Const
+             call #Big_Delay
+
+      
+             dec R15
+             jnz s1_5sec
+             mov #0, state
+            
+             eint
+             jmp state0
+;----------------------------------------------------------------------------------------------  
+state3       cmp #0x03,state
+             jnz state1
+             
+            
+
+             mov #k_1_counter,R15
+s3_5sec_1    push #Time_1k
+             call #waveGen
+             dec R15
+             jnz s3_5sec_1
+             mov #k_2_counter,R15
+s3_5sec_2    push #Time_2k
+             call #waveGen
+             dec R15
+             jnz s3_5sec_2
+
+             bic.b #0xff ,PBs_Flags
+             jmp     state3
+                 
+             END
