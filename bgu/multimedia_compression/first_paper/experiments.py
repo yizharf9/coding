@@ -1,5 +1,5 @@
-"""Run the lab experiments (A-D given, E is yours) and write figures + results.json.
-Run:  python experiments.py   (after completing the TODOs in sfr_lab.py)"""
+"""Run the lab experiments (A-D given, E written by us) and write figures + results.json.
+Run:  python experiments.py   (from the folder that holds sfr_lab.py)"""
 import json, numpy as np, matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt, matplotlib.ticker
 import sfr_lab as L
 SIG, ANG = 0.6, 5.0

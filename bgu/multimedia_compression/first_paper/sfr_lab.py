@@ -1,8 +1,8 @@
 """
-sfr_lab.py  -  Slanted-edge MTF lab: STUDENT VERSION
+sfr_lab.py  -  Slanted-edge MTF lab (completed version)
 
-Complete every block marked  TODO  (search for "TODO"). Do not change the function signatures:
-experiments.py calls them.
+Steps 2-5 of sfr() (ESF, LSF, MTF) and mtf50() were completed by us. The function signatures are unchanged,
+because experiments.py calls them.
 
 Synthetic edge with a KNOWN MTF  ->  noise  ->  JPEG  ->  slanted-edge SFR  ->  compare with truth.
 Requires: numpy, scipy, pillow, matplotlib
