@@ -205,5 +205,6 @@ def mtf50(f, m, level=0.5):
 
 
 def true_mtf50(sigma=0.6, angle_deg=0.0):
-    f = np.linspace(0, 1, 100001)
-    return mtf50(f, true_mtf(f, sigma, angle_deg))
+    # exact MTF50 of the test edge: evaluate the true MTF on a very fine frequency grid and find where it crosses 0.5
+    f = np.linspace(0, 1, 100001)                          # 0..1 cycles/pixel in very small steps
+    return mtf50(f, true_mtf(f, sigma, angle_deg))         # first crossing of 0.5 = true MTF50
