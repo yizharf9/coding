@@ -7,10 +7,10 @@ experiments.py calls them.
 Synthetic edge with a KNOWN MTF  ->  noise  ->  JPEG  ->  slanted-edge SFR  ->  compare with truth.
 Requires: numpy, scipy, pillow, matplotlib
 """
-import io
-import numpy as np
-from scipy.special import erf
-from PIL import Image
+import io                                  # in-memory file, used to save the JPEG without writing to disk
+import numpy as np                         # arrays and math
+from scipy.special import erf              # error function, used to build the blurred edge
+from PIL import Image                      # Pillow, used for the JPEG encoder/decoder
 
 # ----------------------------------------------------------------------------- 1. synthetic target
 def render_edge(size=256, angle_deg=5.0, sigma=0.6, dark=51, light=204, offset=0.3, ss=8):
@@ -18,40 +18,41 @@ def render_edge(size=256, angle_deg=5.0, sigma=0.6, dark=51, light=204, offset=0
     Optics = Gaussian PSF with std 'sigma' [px]  -> blurred edge is exactly a normal CDF.
     Sensor  = 100%-fill-factor square pixel      -> integrated by ss x ss supersampling.
     Returns a float image in DN (0..255), no noise, no quantisation."""
-    t = np.deg2rad(angle_deg)
+    t = np.deg2rad(angle_deg)                              # edge angle in radians
     sub = (np.arange(ss) + 0.5) / ss - 0.5                 # sub-pixel sample offsets
-    y, x = np.mgrid[0:size, 0:size].astype(float)
-    cx = size / 2 + offset
-    acc = np.zeros((size, size))
-    for dy in sub:
+    y, x = np.mgrid[0:size, 0:size].astype(float)          # row (y) and column (x) of every pixel centre
+    cx = size / 2 + offset                                 # x position of the edge in the middle row (small offset so it is not exactly on a pixel border)
+    acc = np.zeros((size, size))                           # sum of the edge values over all sub-pixel samples
+    for dy in sub:                                         # loop over ss x ss sample points inside each pixel
         for dx in sub:
-            X, Y = x + dx, y + dy
+            X, Y = x + dx, y + dy                          # position of this sample point
             d = (X - cx) * np.cos(t) - (Y - size / 2) * np.sin(t)   # signed distance to the edge line
-            acc += 0.5 * (1 + erf(d / (np.sqrt(2) * sigma)))
-    return dark + (light - dark) * acc / ss**2
+            acc += 0.5 * (1 + erf(d / (np.sqrt(2) * sigma)))        # Gaussian-blurred edge = normal CDF of the distance (0 = dark, 1 = light)
+    return dark + (light - dark) * acc / ss**2             # average over the pixel (100% fill factor) and scale to the dark/light DN levels
 
 def true_mtf(f, sigma=0.6, angle_deg=0.0):
     """Ground truth along the edge normal: Gaussian optics x square-pixel aperture.
     A square pixel seen along a direction tilted by angle_deg has MTF sinc(f cos t) * sinc(f sin t).
     f in cycles/pixel."""
-    t = np.deg2rad(angle_deg)
+    t = np.deg2rad(angle_deg)                              # angle in radians
+    # MTF of the Gaussian blur (exp term) times the MTF of the square pixel seen along the edge normal (two sinc terms)
     return np.exp(-2 * np.pi**2 * sigma**2 * f**2) * np.abs(np.sinc(f * np.cos(t)) * np.sinc(f * np.sin(t)))
 
 def add_noise(img, sigma_n, seed=0):
     """Additive white Gaussian noise [DN] with a FIXED seed -> identical noise in every condition."""
-    if sigma_n == 0:
+    if sigma_n == 0:                                       # no noise requested: return an unchanged copy
         return img.copy()
-    return img + np.random.default_rng(seed).normal(0, sigma_n, img.shape)
+    return img + np.random.default_rng(seed).normal(0, sigma_n, img.shape)   # add Gaussian noise with std sigma_n, same noise for the same seed
 
 def to_uint8(img):
-    return np.clip(np.round(img), 0, 255).astype(np.uint8)
+    return np.clip(np.round(img), 0, 255).astype(np.uint8)   # round to whole numbers, keep them in 0..255, store as 8-bit like a real image
 
 def jpeg(img_u8, quality):
     """Grey-scale JPEG round trip with Pillow. Returns (decoded image, bits per pixel)."""
-    buf = io.BytesIO()
-    Image.fromarray(img_u8, mode='L').save(buf, format='JPEG', quality=quality, subsampling=0)
-    bpp = 8 * buf.tell() / img_u8.size
-    return np.asarray(Image.open(io.BytesIO(buf.getvalue())), dtype=float), bpp
+    buf = io.BytesIO()                                     # in-memory "file" for the compressed image
+    Image.fromarray(img_u8, mode='L').save(buf, format='JPEG', quality=quality, subsampling=0)   # compress as grey-scale JPEG at quality Q
+    bpp = 8 * buf.tell() / img_u8.size                     # file size in bits divided by the number of pixels = bits per pixel
+    return np.asarray(Image.open(io.BytesIO(buf.getvalue())), dtype=float), bpp   # decode the JPEG back to a float image
 
 # ----------------------------------------------------------------------------- 2. slanted-edge SFR
 def edge_fit(img, win=8):
@@ -59,28 +60,28 @@ def edge_fit(img, win=8):
     Per row: derivative along x, find its peak, take the centroid within +-win px of the peak
     (a window keeps noise far from the edge out of the centroid)."""
     img = np.asarray(img, dtype=float)       # uint8 would wrap around in np.diff!
-    dx = np.diff(img, axis=1)
-    dx = np.abs(np.apply_along_axis(lambda r: np.convolve(r, np.ones(3) / 3, 'same'), 1, dx))
-    xs = np.arange(dx.shape[1]) + 0.5
-    rows = np.arange(img.shape[0])
-    xc = np.empty(len(rows))
+    dx = np.diff(img, axis=1)                # difference between neighbouring pixels in each row (horizontal derivative)
+    dx = np.abs(np.apply_along_axis(lambda r: np.convolve(r, np.ones(3) / 3, 'same'), 1, dx))   # smooth each row with a 3-pixel average to reduce noise, keep the size
+    xs = np.arange(dx.shape[1]) + 0.5        # x position of each derivative value (halfway between the two pixels)
+    rows = np.arange(img.shape[0])           # row indices
+    xc = np.empty(len(rows))                 # edge position found in each row
     for r in rows:
-        p = np.argmax(dx[r]); lo, hi = max(p - win, 0), min(p + win + 1, dx.shape[1])
-        w = dx[r, lo:hi]
-        xc[r] = (w * xs[lo:hi]).sum() / w.sum()
-    a, b = np.polyfit(rows, xc, 1)
+        p = np.argmax(dx[r]); lo, hi = max(p - win, 0), min(p + win + 1, dx.shape[1])   # strongest derivative in the row, and a window of +-win pixels around it
+        w = dx[r, lo:hi]                     # derivative values inside the window, used as weights
+        xc[r] = (w * xs[lo:hi]).sum() / w.sum()   # weighted centroid -> sub-pixel edge position in this row
+    a, b = np.polyfit(rows, xc, 1)           # first straight-line fit x = a*y + b through all rows
     resid = xc - (a * rows + b)                              # reject outlier rows, refit once
-    keep = np.abs(resid) < 3 * np.std(resid) + 1e-9
-    return np.polyfit(rows[keep], xc[keep], 1)
+    keep = np.abs(resid) < 3 * np.std(resid) + 1e-9          # keep rows within 3 std of the line (1e-9 avoids problems when std = 0)
+    return np.polyfit(rows[keep], xc[keep], 1)               # final line fit using only the good rows
 
 def sfr(img, oversample=4, half_width=24):
     """ Slanted-edge MTF (ISO 12233 style). Returns f [cy/px], MTF, dict of intermediates.
     oversample=4 constructs an ESF with quarter-pixel bins.
     half_width limits the analyzed distance to +/- half_width pixels."""
-    img = np.asarray(img, dtype=float)
+    img = np.asarray(img, dtype=float)        # work in float so differences can be negative
     a, b = edge_fit(img)                      # edge line: x = a*y + b   (given)
-    H, W = img.shape
-    y, x = np.mgrid[0:H, 0:W].astype(float)
+    H, W = img.shape                          # image height and width
+    y, x = np.mgrid[0:H, 0:W].astype(float)   # row (y) and column (x) of every pixel centre
 
     # STEP 2 - ESF: build an oversampled Edge Spread Function
     # Measure the signed perpendicular distance from each pixel center to the
