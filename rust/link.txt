@@ -1,0 +1,1 @@
+<script src="https://gist.github.com/rust-play/ee9e87e3caa56a5ea5fce66d121e118d.js"></script>
