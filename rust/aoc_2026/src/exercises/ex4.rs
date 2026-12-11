@@ -16,25 +16,30 @@ pub fn solution_part1(lines : Vec<String>, print_flag : bool)->usize{
         
         let indices : Vec<usize> = find_indices(barcode);
         
-        let (num_of_instructions,full_solution) : (usize,String) = assign_indices(barcode,indices,print_flag);
+        let full_solution : String = assign_indices(barcode,indices,print_flag);
+        let num_of_instructions : usize = count_instructions(&full_solution);
         if print_flag{
             println!("barcode :       {}",barcode);
-            println!("{} : {}",num_of_instructions,full_solution);
+            println!("full_solution : {}",full_solution);
+            // println!("{} : {}",num_of_instructions,full_solution);
             
         }
     }
     return total_num_of_instructions;
 }
 
-fn assign_indices(barcode : &str, indices : Vec<usize>,print_flag : bool)->(usize,String){
+fn count_instructions(full_solution : &str)->{
+    // for c in 
+}
+
+fn assign_indices(barcode : &str, indices : Vec<usize>,print_flag : bool)->String{
     if indices.len() == 0 {
-        return (1,"r".repeat(barcode.len()));
+        return "r".repeat(barcode.len());
     }
     let max_length : usize = indices[indices.len()-1];
     if print_flag{
         println!("indices :       {:?}",indices);
     }
-    
     for l in 1..max_length+1 {
         let moded_indices : Vec<usize> = indices.iter().map(|x| x%l).collect();
         let barcode_chars : Vec<char> = barcode.chars().collect();
@@ -43,28 +48,26 @@ fn assign_indices(barcode : &str, indices : Vec<usize>,print_flag : bool)->(usiz
         if counter.all_unique() {
             if print_flag{
                 println!("indices mod {} : {:?}",l,moded_indices);
-                println!("possible solution!");
             }
-            let mut partial_solution : Vec<char> = vec!['?'; l];
             
+            let mut partial_solution : Vec<char> = vec!['?'; l];
             for (i,j) in indices.iter().zip(moded_indices.iter()) {
                 partial_solution[*j] = barcode_chars[*i];
             }
-            
             let num_of_instructions = fill_erased(&mut partial_solution,print_flag);
             let full_solution : String  = partial_solution.into_iter().collect();
+            
             if Solves(barcode,&full_solution){
-                return (num_of_instructions,full_solution);
+                return full_solution;
             }
         }
     }
-    return (0,"".to_string());
+    return "".to_string();
 }
 
-fn fill_erased(partial_solution : &mut Vec<char>, print_flag : bool)->usize{
+fn fill_erased(partial_solution : &mut Vec<char>, print_flag : bool){
     let m : usize = partial_solution.len();
     let mut current : char = partial_solution[m-1];
-    let mut counter : usize = 0;
     
     for i in 0..m-1 {
         let next : &mut char = &mut partial_solution[i+1];
@@ -81,11 +84,8 @@ fn fill_erased(partial_solution : &mut Vec<char>, print_flag : bool)->usize{
             *next = current
         } else if *next != current {
             current = *next;
-            counter +=1;
         }
     }
-    
-    return counter;
 }
 
 fn find_indices(barcode : &str)->Vec<usize>{
