@@ -26,16 +26,17 @@ fn find_all_subsequences<'a>(current : Vec<&'a str> ,instructions : Vec<&'a str>
     
     for idx in 0..L  {
         let mut reduced_instructions : Vec<&str> = instructions.clone();
-        let removed_item : &str = reduced_instructions.remove(idx);
+        let added_item : &str = reduced_instructions[idx];
         let mut extended_current : Vec<&str> = current.clone();
-        extended_current.push(removed_item);
+        extended_current.push(added_item);
         find_all_subsequences(extended_current,reduced_instructions,results);
     }
 }
 
 fn sum_all_reachable_numbers(lines : Vec<String>, print_flag : bool){
     let L : usize = lines.len();
-    let mut numerical_results : Vec<usize> = vec![];
+    // let mut numerical_results : Vec<usize> = vec![];
+    let mut numerical_results : HashSet<usize> = HashSet::<usize>::new();
     
     for i in 0..L {
         let line : &String = &lines[i];
@@ -45,8 +46,13 @@ fn sum_all_reachable_numbers(lines : Vec<String>, print_flag : bool){
             println!("final output ({}) : {}\n",i,result);
         }
         
-        numerical_results.push(result.parse::<usize>().unwrap());
+        numerical_results.insert(result.parse::<usize>().unwrap());
     }
+    
+    for key in numerical_results.iter() {
+        println!("key : {}",key);
+    }
+    
     let total : usize = numerical_results.into_iter().sum();
     println!("sum of reachable numbers : {}\n",total);
 }
