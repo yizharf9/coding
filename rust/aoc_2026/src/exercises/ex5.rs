@@ -49,8 +49,11 @@ fn sum_all_reachable_numbers(lines : Vec<String>, print_flag : bool){
         numerical_results.insert(result.parse::<usize>().unwrap());
     }
     
-    for key in numerical_results.iter() {
-        println!("key : {}",key);
+    if print_flag {
+        println!("\nall reachable numbers :");
+        for key in numerical_results.iter() {
+            println!("{}",key);
+        }
     }
     
     let total : usize = numerical_results.into_iter().sum();
