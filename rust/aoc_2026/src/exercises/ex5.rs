@@ -1,92 +1,98 @@
 use std::collections::HashSet;
 
 pub fn solution_part1(lines : Vec<String>, print_flag : bool){
-    let Data : &str = &lines[0].to_string();
-    let mut instruction_set : InstructionSet = InstructionSet::new(print_flag);
+    let Data : String = lines[0].to_string().to_owned();
+    println!("{}",Data);
+    let mut instruction_set : InstructionSet = InstructionSet::new(false);
     
-    // instruction_set.extract_instructions(Data);
-    
-    println!("num of instructions : {}\n",instruction_set.list.len());
+    instruction_set.extract_instructions(Data);
     let k : usize = 3;
-    let results : Vec<Vec<&str>> = instruction_set.find_all_subsequences(k);
-    println!("\nnum of possible subsequences of size {} : {}",k,results.len());
+    instruction_set.find_all_subsequences(k);
     
-    let lines : Vec<String> = results.into_iter().map(|x| x.join(" ")).collect();
-    // for line in lines {
-    //     println!("{:?}",line);
-    // }
+    instruction_set.get_reachable_nums();
     
-    instruction_set.get_reachable_nums(lines);
+    instruction_set.print_reachable_nums();
+    
+    instruction_set.sum_reachable_nums();
+    
 }
 
 pub fn solution_part2(lines : Vec<String>, print_flag : bool){
 
 }
 
-struct InstructionSet <'a>{
+struct InstructionSet {
 
     number : String,
-    list : Vec<&'a str>,
+    list : Vec<String>,
+    executables : Vec<Vec<String>>,
     print_flag : bool,
     reachable_nums : HashSet<usize>
     
 }
 
-impl<'a> InstructionSet <'a> {
+impl InstructionSet {
     fn new(Print_flag : bool)->Self {
+    
         return InstructionSet {
             number : "0".to_string(),
             list : vec![],
+            executables : vec![],
             reachable_nums : HashSet::<usize>::new(),
             print_flag : Print_flag,
         }
+        
+    }
+    
+    fn sum_reachable_nums(&mut self)->usize{
+        let total : usize = self.reachable_nums.iter().sum();
+        println!("sum of reachable numbers : {}",total);
+        return total;
     }
     
     fn print_reachable_nums(&mut self){
-        println!("\nall reachable numbers :");
+        println!("\nfound {} reachable numbers :",self.reachable_nums.len());
         for key in self.reachable_nums.iter() {
             println!("{}",key);
         }
     }
     
-    fn get_reachable_nums(&mut self, instruction_lists : Vec<String>){
-        let L : usize = instruction_lists.len();
+    fn get_reachable_nums(&mut self) {
+        let L : usize = self.executables.len();
+        
         for i in 0..L {
-            let list : & String = &'a instruction_lists[i];
-            self.extract_instructions(list);
-            self.apply_instruction_list();
-            self.reachable_nums.insert(self.number.parse::<usize>().unwrap());
-            if self.print_flag {
-                println!("final output ({}) : {}\n",i,self.number);
-            }
+            let reachable_number : usize = self.run_next_executable();
+            self.reachable_nums.insert(reachable_number);
+            self.reset();
         }
     }
     
-    fn apply_instruction_list(&mut self){
-        if self.print_flag{
-            println!("{}","-".repeat(20));
-        }
+    fn extract_instructions(&mut self, data: String) {
+        self.list = data.split(' ').map(String::from).collect();
+    }
+    
+    fn run_next_executable(&mut self)->usize{
+        let executable : Vec<String> = self.executables.pop().unwrap();
         
-        for instruction in self.list.clone() {
+        for instruction in executable {
             if self.print_flag {
                 println!("{:?}",instruction);
-            }
-            
-            self.interpret_instruction(instruction);
-            
-            if self.print_flag {
                 println!("result : {}\n",self.number);
             }
+            self.press_button(instruction);
         }
+        return self.get_num();
     }
     
-    fn extract_instructions(&mut self, data : &'a str){
-        // let Data : String = data.clone().to_string();
-        let instructions : Vec<&'a str> = data.split(' ').collect();
-        self.list = instructions;
+    fn get_num(&mut self)->usize{
+        return self.number.parse::<usize>().unwrap();
     }
     
-    fn interpret_instruction(&mut self, instruction : &'a str){
+    fn reset(&mut self){
+        self.number = "0".to_string();
+    }
+    
+    fn press_button(&mut self, instruction : String){
         
         let c_s : Vec<char> = instruction.chars().collect();
         
@@ -198,52 +204,25 @@ impl<'a> InstructionSet <'a> {
     
     
     
-    fn find_all_subsequences(&mut self, k : usize)->Vec<Vec<&str>>{
-        let mut results : Vec<Vec<&str>> = vec![];
-        let mut current : Vec<&str> = vec![];
-        
-        self.find_all_subsequences_recurse(current,self.list.clone(),&mut results,k);
-        
-        return results ;
+    fn find_all_subsequences(&mut self, k : usize){
+        let mut current : Vec<String> = vec![];
+        self.find_all_subsequences_recurse(current,self.list.clone(),k);
     }
     
-    fn find_all_subsequences_recurse(&mut self,current : Vec<&'a str> ,instructions : Vec<&'a str>,results :&mut Vec<Vec<&'a str>>, k : usize){
+    fn find_all_subsequences_recurse(&mut self,current : Vec<String> ,instructions : Vec<String>, k : usize){
         if current.len() >= k {
             // println!("{:?}",current);
-            results.push(current);
+            self.executables.push(current);
             return 
         }
         let L : usize = instructions.len();
         
         for idx in 0..L  {
-            let mut reduced_instructions : Vec<&str> = instructions.clone();
-            let added_item : &str = reduced_instructions[idx];
-            let mut extended_current : Vec<&str> = current.clone();
+            let mut reduced_instructions : Vec<String> = instructions.clone();
+            let added_item : String = reduced_instructions[idx].clone();
+            let mut extended_current : Vec<String> = current.clone();
             extended_current.push(added_item);
-            self.find_all_subsequences_recurse(extended_current,reduced_instructions,results,k);
+            self.find_all_subsequences_recurse(extended_current,reduced_instructions,k);
         }
     }
-}
-
-
-
-
-fn find_all_ordered_subsets<'a>(instructions : Vec<&'a str>,results :&mut Vec<Vec<&'a str>>, idx : usize){
-    // println!("index : {}, instructions {:?}",idx,instructions);
-    
-    if idx >= instructions.len() {
-        // println!("index : {}, instructions {:?}",idx,instructions);
-        return
-    } else if instructions.len() == 3 {
-        println!("index : {}, instructions : {:?}",idx,instructions);
-        results.push(instructions);
-        return 
-    }
-    
-    let mut instructions_with_idx : Vec<&str> = instructions.clone();
-    let mut instructions_without_idx : Vec<&str> = instructions.clone();
-    instructions_without_idx.remove(idx);
-    
-    find_all_ordered_subsets(instructions_with_idx,results,idx+1);
-    find_all_ordered_subsets(instructions_without_idx,results,idx);
 }
