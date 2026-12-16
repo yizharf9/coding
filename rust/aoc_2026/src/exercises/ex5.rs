@@ -2,23 +2,31 @@ use std::collections::HashSet;
 
 pub fn solution_part1(lines : Vec<String>, print_flag : bool){
     let Data : String = lines[0].to_string().to_owned();
-    println!("{}",Data);
+
     let mut instruction_set : InstructionSet = InstructionSet::new(false);
     
     instruction_set.extract_instructions(Data);
+    
     let k : usize = 3;
-    instruction_set.find_all_subsequences(k);
+    instruction_set.find_all_k_subsequences(k);
     
     instruction_set.get_reachable_nums();
     
     instruction_set.print_reachable_nums();
     
     instruction_set.sum_reachable_nums();
-    
 }
 
 pub fn solution_part2(lines : Vec<String>, print_flag : bool){
+    let Data : String = lines[0].to_string().to_owned();
 
+    let mut instruction_set : InstructionSet = InstructionSet::new(false);
+    
+    instruction_set.extract_instructions(Data);
+    
+    instruction_set.find_all_subsequences();
+    
+    instruction_set.sum_reachable_nums();
 }
 
 struct InstructionSet {
@@ -32,13 +40,14 @@ struct InstructionSet {
 }
 
 impl InstructionSet {
+
     fn new(Print_flag : bool)->Self {
     
         return InstructionSet {
             number : "0".to_string(),
             list : vec![],
             executables : vec![],
-            reachable_nums : HashSet::<usize>::new(),
+            reachable_nums : HashSet::<usize>::from([0]),
             print_flag : Print_flag,
         }
         
@@ -202,14 +211,47 @@ impl InstructionSet {
         }
     }
     
-    
-    
-    fn find_all_subsequences(&mut self, k : usize){
-        let mut current : Vec<String> = vec![];
-        self.find_all_subsequences_recurse(current,self.list.clone(),k);
+    fn find_all_subsequences(&mut self){
+        let mut found_all : bool = false ; 
+        let mut count : usize = 0 ; 
+        
+        while !found_all {
+        // while !found_all && count < 6 {
+            found_all = true;
+            let mut reachable_nums_copy : HashSet<usize> = self.reachable_nums.clone();
+            let mut new_reachable_nums : Vec<usize> = vec![];
+            
+            
+            for key in reachable_nums_copy.into_iter() {
+                let mut list : Vec<String> = self.list.clone();
+                
+                for button in list.into_iter() {
+                    self.number = key.to_string();
+                    self.press_button(button);
+                    new_reachable_nums.push(self.get_num());
+                }
+            }
+            for num in new_reachable_nums.into_iter(){
+                if num > 9999 {continue}
+                match self.reachable_nums.get(&num){
+                    Some(_) => (),
+                    None => {
+                        self.reachable_nums.insert(num);
+                        found_all = false ;
+                    }
+                }
+            }
+            // self.print_reachable_nums();
+            count +=1;
+        }
     }
     
-    fn find_all_subsequences_recurse(&mut self,current : Vec<String> ,instructions : Vec<String>, k : usize){
+    fn find_all_k_subsequences(&mut self, k : usize){
+        let mut current : Vec<String> = vec![];
+        self.find_all_k_subsequences_recurse(current,self.list.clone(),k);
+    }
+    
+    fn find_all_k_subsequences_recurse(&mut self,current : Vec<String> ,instructions : Vec<String>, k : usize){
         if current.len() >= k {
             // println!("{:?}",current);
             self.executables.push(current);
@@ -222,7 +264,7 @@ impl InstructionSet {
             let added_item : String = reduced_instructions[idx].clone();
             let mut extended_current : Vec<String> = current.clone();
             extended_current.push(added_item);
-            self.find_all_subsequences_recurse(extended_current,reduced_instructions,k);
+            self.find_all_k_subsequences_recurse(extended_current,reduced_instructions,k);
         }
     }
 }
